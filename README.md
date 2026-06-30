@@ -1,120 +1,180 @@
-# SPIFFE SVID Authorization Service
+# Fun Zone - SPIFFE Authorization Service
 
-A Python REST service that validates SPIFFE JWT and X.509 SVIDs, checks SPIFFE IDs against a catalog of registered agents, and returns authorization decisions based on requested resource:action scopes.
+A full-stack application demonstrating SPIFFE (Secure Production Identity Framework For Everyone) authorization with multi-scope permissions and token attenuation. Built with Python FastAPI backend and Next.js frontend.
 
-## Features
+## 🎯 What This Project Does
 
-- ✅ **Dual SVID Support**: Validates both JWT-SVID and X.509-SVID tokens
-- ✅ **Workload API Integration**: Connects to SPIRE agent for trust bundle validation
-- ✅ **Agent Catalog**: JSON-based registry of agents with allowed scopes
-- ✅ **REST API**: FastAPI-based endpoint with automatic OpenAPI documentation
-- ✅ **Resource:Action Scopes**: Fine-grained authorization with `resource:action` format
-- ✅ **Production Ready**: Proper error handling, logging, and health checks
+This project implements a complete SPIFFE-based authorization system with:
 
-## Architecture
+1. **Authorization Service Backend** (Python/FastAPI) - Validates SPIFFE SVIDs and makes authorization decisions
+2. **Interactive Frontend** (Next.js/React) - Web UI for testing authorization scenarios
+3. **Token Attenuation** - Demonstrates how to create restricted tokens from parent tokens
+4. **Multi-Scope Authorization** - Request and validate multiple permissions at once
+
+## 🏗️ Architecture
 
 ```
-Client (with SVID) → POST /authorize → FastAPI Service
-                                          ↓
-                                    SVID Validator
-                                          ↓
-                                    py-spiffe library
-                                          ↓
-                              SPIRE Workload API (trust bundles)
-                                          ↓
-                                    Agent Catalog (JSON)
-                                          ↓
-                              Authorization Engine
-                                          ↓
-                                    Decision (allow/deny)
+┌─────────────────────────────────────────────────────────────┐
+│                     Fun Zone (Next.js)                      │
+│                    http://localhost:3000                    │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐  │
+│  │   SPIFFE Authorization Tester (React UI)            │  │
+│  │   • Direct Authorization Mode                       │  │
+│  │   • Token Attenuation Mode                          │  │
+│  │   • Visual Scope Comparison                         │  │
+│  └─────────────────────────────────────────────────────┘  │
+└──────────────────────┬──────────────────────────────────────┘
+                       │ HTTP POST /authorize
+                       ↓
+┌─────────────────────────────────────────────────────────────┐
+│        Authorization Service (Python/FastAPI)               │
+│               http://localhost:8001                         │
+│                                                             │
+│  ┌──────────────────┐    ┌──────────────────┐            │
+│  │  SVID Validator  │───→│  py-spiffe lib   │            │
+│  └──────────────────┘    └──────────────────┘            │
+│           │                                                │
+│           ↓                                                │
+│  ┌──────────────────┐    ┌──────────────────┐            │
+│  │  Agent Catalog   │───→│  Authorization   │            │
+│  │  (agents.json)   │    │     Engine       │            │
+│  └──────────────────┘    └──────────────────┘            │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-## Prerequisites
+## ✨ Features
 
-### 1. SPIRE Setup
+### Backend (Python)
+- ✅ **Dual SVID Support**: JWT-SVID and X.509-SVID validation
+- ✅ **Multi-Scope Authorization**: Request multiple permissions in one call
+- ✅ **Agent Catalog**: JSON-based registry of agents with scopes
+- ✅ **Scope Attenuation Detection**: Identifies when subset of scopes is requested
+- ✅ **REST API**: FastAPI with automatic OpenAPI docs
+- ✅ **Dev Mode**: Test without SPIRE (mock SVID validation)
+- ✅ **CORS Enabled**: Works with frontend on different port
 
-You need a running SPIRE agent with the Workload API accessible. Follow the [SPIRE Quickstart](https://spiffe.io/docs/latest/try/getting-started-linux-macos-x509/) to set up SPIRE locally.
+### Frontend (Next.js)
+- ✅ **Interactive Testing UI**: Test authorization scenarios visually
+- ✅ **Two Modes**:
+  - **Direct Authorization**: Test scope checking against full agent permissions
+  - **Token Attenuation**: Create restricted tokens and test privilege escalation attempts
+- ✅ **Visual Feedback**: Color-coded authorized/denied scopes
+- ✅ **Real-time Results**: See authorization decisions instantly
+- ✅ **Dark Theme**: Cozy, developer-friendly design
 
-**Quick SPIRE setup:**
+## 🚀 Quick Start
 
-**Option 1: Using Homebrew (recommended for macOS)**
+### Prerequisites
 
+- **Python 3.9+** with pip
+- **Node.js 18+** with npm
+- **SPIRE** (optional - can run in dev mode without it)
+
+### Installation
+
+1. **Clone and install Python dependencies:**
+   ```bash
+   cd fun-zone
+   pip install -r requirements.txt
+   ```
+
+2. **Install Node.js dependencies:**
+   ```bash
+   npm install
+   ```
+
+### Running the Application
+
+#### 1. Start the Backend (Terminal 1)
 ```bash
-# Install SPIRE
-# SPIRE binaries will be available at /opt/homebrew/bin/ or /usr/local/bin/
-spire-server --version
-spire-agent --version
+python3 run_dev.py
 ```
+Backend will start on http://localhost:8001
 
-**Option 2: Manual download (macOS)**
-
+#### 2. Start the Frontend (Terminal 2)
 ```bash
-# Download SPIRE for macOS
-curl -L -o spire.tar.gz https://github.com/spiffe/spire/releases/download/v1.10.0/spire-1.10.0-darwin-amd64.tar.gz
-tar xzf spire.tar.gz
-cd spire-1.10.0/
+npm run dev
+```
+Frontend will start on http://localhost:3000
 
-# Start SPIRE server
-./bin/spire-server run -config conf/server/server.conf &
+#### 3. Open in Browser
+Navigate to: **http://localhost:3000**
 
-# Start SPIRE agent (in another terminal or background)
-./bin/spire-agent run -config conf/agent/agent.conf &
+Click on the **"SPIFFE Auth Service"** card to test authorization!
 
-# Wait a few seconds for services to start, then register workloads
-sleep 5
+## 🎮 How to Use
 
-# Get your user ID
-USER_ID=$(id -u)
+### Direct Authorization Mode
 
-# Register some workloads
-./bin/spire-server entry create \
-  -spiffeID spiffe://example.org/workload/backend \
-  -parentID spiffe://example.org/spire/agent/x509pop/$(hostname) \
-  -selector unix:uid:$USER_ID
+1. Select an agent (Backend, Frontend, Analytics)
+2. Choose which scopes to request
+3. Click "Authorize"
+4. See which scopes are granted or denied
 
-./bin/spire-server entry create \
-  -spiffeID spiffe://example.org/workload/frontend \
-  -parentID spiffe://example.org/spire/agent/x509pop/$(hostname) \
-  -selector unix:uid:$USER_ID
+**Example:** Backend service requesting `database:read` and `database:write` → ✅ AUTHORIZED
 
-# Verify registrations
-./bin/spire-server entry show
+### Token Attenuation Mode
+
+This demonstrates secure token restriction - creating a limited token from a full-privilege token.
+
+#### Step 1: Create Attenuated Token
+1. Select a base agent (e.g., Backend with full permissions)
+2. Choose a **subset** of scopes (e.g., only `database:read` from `[read, write]`)
+3. Click "Create Attenuated Token" 🔒
+
+#### Step 2: Test Token Usage
+1. Try to request scopes (including ones NOT in the attenuated token)
+2. Click "Test Authorization"
+3. See the result:
+   - ✅ Scopes within attenuated token → AUTHORIZED
+   - ❌ Scopes beyond attenuated token → DENIED
+
+**Example:** 
+- Base agent has: `database:read`, `database:write`, `cache:write`
+- Create attenuated token with only: `database:read`
+- Try to request: `database:read`, `database:write`
+- Result: ❌ DENIED - "database:write not in attenuated token"
+
+This shows how an attenuated token **cannot be used to escalate privileges**!
+
+## 📁 Project Structure
+
+```
+fun-zone/
+├── app/                          # Next.js frontend
+│   ├── page.tsx                  # Landing page with project cards
+│   ├── spiffe-authz/             
+│   │   └── page.tsx              # Authorization testing UI
+│   ├── layout.tsx                # App layout
+│   └── globals.css               # Dark theme styles
+│
+├── spiffe_authz/                 # Python backend
+│   ├── __init__.py
+│   ├── api.py                    # FastAPI endpoints
+│   ├── api_dev.py                # Dev mode API (no SPIRE)
+│   ├── validator.py              # SVID validation
+│   ├── catalog.py                # Agent registry loader
+│   ├── authz.py                  # Authorization logic
+│   └── models.py                 # Request/response schemas
+│
+├── config/
+│   └── agents.json               # Agent definitions with scopes
+│
+├── run.py                        # Production backend entry point
+├── run_dev.py                    # Dev mode backend entry point
+├── test_without_spire.py         # Backend tests (no SPIRE needed)
+├── test_api.py                   # Integration tests
+├── requirements.txt              # Python dependencies
+├── package.json                  # Node.js dependencies
+└── README.md                     # This file
 ```
 
-**Option 3: Manual download (Linux)**
+## 🔧 Configuration
 
-```bash
-# Download SPIRE for Linux
-curl -L -o spire.tar.gz https://github.com/spiffe/spire/releases/download/v1.10.0/spire-1.10.0-linux-amd64-musl.tar.gz
-tar xzf spire.tar.gz
-cd spire-1.10.0/
+### Agent Catalog (`config/agents.json`)
 
-# Follow the same steps as macOS above
-```
-
-### 2. Python Environment
-
-- Python 3.9 or later
-- pip or uv for package management
-
-## Installation
-
-### 1. Clone and Install Dependencies
-
-```bash
-cd fun-zone
-pip install -r requirements.txt
-```
-
-Or using `uv`:
-
-```bash
-uv pip install -r requirements.txt
-```
-
-### 2. Configure the Agent Catalog
-
-Edit `config/agents.json` to register your agents with their allowed scopes:
+Define agents and their allowed scopes:
 
 ```json
 {
@@ -122,269 +182,254 @@ Edit `config/agents.json` to register your agents with their allowed scopes:
     {
       "spiffe_id": "spiffe://example.org/workload/backend",
       "name": "Backend Service",
-      "scopes": ["database:read", "database:write", "cache:write"]
+      "scopes": [
+        "database:read",
+        "database:write",
+        "cache:read",
+        "cache:write",
+        "api:read",
+        "api:write"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://example.org/workload/frontend",
+      "name": "Frontend Service",
+      "scopes": [
+        "api:read",
+        "users:read",
+        "content:read"
+      ]
     }
   ]
 }
 ```
 
-### 3. Set Environment Variables
+**Scope Format:** `resource:action` (e.g., `database:read`, `api:write`)
+
+### Environment Variables
+
+**Backend:**
+- `HOST` - Listen address (default: `0.0.0.0`)
+- `PORT` - Listen port (default: `8001` for dev mode, `8000` for production)
+- `LOG_LEVEL` - Logging level (default: `info`)
+- `SPIFFE_ENDPOINT_SOCKET` - SPIRE Workload API socket (only needed for production mode)
+
+**Frontend:**
+- Runs on port `3000` by default (Next.js standard)
+
+## 🧪 Testing
+
+### Backend Tests (No SPIRE Required)
 
 ```bash
-# Point to your SPIRE agent's Workload API socket
-export SPIFFE_ENDPOINT_SOCKET=unix:///tmp/spire-agent/public/api.sock
-
-# Optional: Configure service listen address
-export HOST=0.0.0.0
-export PORT=8000
-export LOG_LEVEL=info
+# Test catalog and authorization logic
+python3 test_without_spire.py
 ```
 
-## Running the Service
-
-### Start the server
+### Integration Tests
 
 ```bash
-python run.py
+# Start backend first: python3 run_dev.py
+# Then run integration tests:
+python3 test_api.py
 ```
 
-The service will start on `http://localhost:8000` by default.
-
-### Verify it's running
+### Manual API Testing
 
 ```bash
-curl http://localhost:8000/health
-```
+# Health check
+curl http://localhost:8001/health
 
-Expected response:
-```json
-{"status":"healthy","service":"spiffe-authz"}
-```
+# List agents
+curl http://localhost:8001/agents
 
-### View API documentation
-
-Open your browser to:
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-
-## Usage
-
-### Authorization Request Format
-
-**POST** `/authorize`
-
-```json
-{
-  "svid_token": "eyJhbGciOiJSUzI1NiIs...",  // JWT-SVID (or use x509_pem)
-  "x509_pem": null,                         // X.509 cert (or use svid_token)
-  "requested_scope": "database:read"
-}
-```
-
-### Example: Authorize with JWT-SVID
-
-First, get a JWT-SVID from SPIRE:
-
-```bash
-# Fetch JWT-SVID (run as the workload user)
-JWT_TOKEN=$(./spire-*/bin/spire-agent api fetch jwt \
-  -audience spiffe-authz-service \
-  -socketPath /tmp/spire-agent/public/api.sock)
-```
-
-Then make an authorization request:
-
-```bash
-curl -X POST http://localhost:8000/authorize \
+# Test authorization
+curl -X POST http://localhost:8001/authorize \
   -H "Content-Type: application/json" \
   -d '{
-    "svid_token": "'$JWT_TOKEN'",
+    "svid_token": "spiffe://example.org/workload/backend",
     "x509_pem": null,
-    "requested_scope": "database:read"
+    "requested_scopes": ["database:read", "database:write"]
   }'
 ```
 
-### Successful Response (Authorized)
+## 📚 API Reference
 
+### POST /authorize
+
+Authorize a request based on SPIFFE ID and requested scopes.
+
+**Request:**
+```json
+{
+  "svid_token": "spiffe://example.org/workload/backend",
+  "x509_pem": null,
+  "requested_scopes": ["database:read", "cache:write"]
+}
+```
+
+**Response (Success):**
 ```json
 {
   "authorized": true,
   "spiffe_id": "spiffe://example.org/workload/backend",
   "agent_name": "Backend Service",
-  "matched_scope": "database:read",
-  "reason": null
+  "authorized_scopes": ["database:read", "cache:write"],
+  "denied_scopes": [],
+  "agent_scopes": ["database:read", "database:write", "cache:read", "cache:write", "api:read", "api:write"],
+  "is_attenuated": true,
+  "reason": "Scope attenuation: using 2 of 6 available scopes"
 }
 ```
 
-### Denied Response
-
+**Response (Denied):**
 ```json
 {
   "authorized": false,
   "spiffe_id": "spiffe://example.org/workload/frontend",
   "agent_name": "Frontend Service",
-  "matched_scope": null,
-  "reason": "Scope 'database:write' not in allowed scopes. Agent 'Frontend Service' has: ['api:read', 'users:read', 'content:read']"
+  "authorized_scopes": ["api:read"],
+  "denied_scopes": ["database:write"],
+  "agent_scopes": ["api:read", "users:read", "content:read"],
+  "is_attenuated": false,
+  "reason": "Missing required scopes: database:write. Agent 'Frontend Service' has: ['api:read', 'users:read', 'content:read']"
 }
 ```
 
-### Error Responses
+### GET /agents
 
-- **400 Bad Request**: Invalid request (missing SVID, both provided, invalid scope format)
-- **401 Unauthorized**: SVID validation failed (expired, bad signature, untrusted)
-- **404 Not Found**: SPIFFE ID not in catalog
-- **500 Internal Server Error**: Service error (catalog load failure, API unreachable)
+List all registered agents.
 
-## API Endpoints
+### GET /health
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/health` | GET | Health check endpoint |
-| `/authorize` | POST | Authorize a request based on SVID and scope |
-| `/agents` | GET | List all registered agents (admin/debug) |
+Health check endpoint.
 
-## Testing Without SPIRE
+## 🔐 Security Concepts
 
-For development/testing without a full SPIRE setup, you can mock the SVID sources:
+### Token Attenuation
 
-```python
-from spiffe_authz.catalog import AgentCatalog
-from spiffe_authz.authz import AuthorizationEngine
+**Token Attenuation** is a security pattern where you create a more restricted credential from a less restricted one:
 
-# Load catalog
-catalog = AgentCatalog("config/agents.json")
+- **Parent Token**: Has full permissions (e.g., `[read, write, delete]`)
+- **Attenuated Token**: Has subset of permissions (e.g., `[read]`)
+- **Security**: Attenuated token **cannot** be used to regain parent permissions
 
-# Make a decision
-authz = AuthorizationEngine(catalog)
-decision = authz.authorize(
-    spiffe_id="spiffe://example.org/workload/backend",
-    requested_scope="database:read"
-)
+**Use Case:** A service with full database access creates an attenuated token with only read access before passing it to an untrusted component.
 
-print(decision)
-```
+### Multi-Scope Authorization
 
-## Configuration
+Instead of checking one permission at a time, the service validates multiple scopes in a single request:
 
-### Environment Variables
+- **Atomic Decision**: ALL requested scopes must be authorized
+- **Detailed Response**: Shows which scopes passed/failed
+- **Efficient**: One network round-trip for multiple checks
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `SPIFFE_ENDPOINT_SOCKET` | `unix:///tmp/spire-agent/public/api.sock` | SPIRE Workload API socket path |
-| `HOST` | `0.0.0.0` | Service listen address |
-| `PORT` | `8000` | Service listen port |
-| `LOG_LEVEL` | `info` | Logging level (debug, info, warning, error) |
-| `RELOAD` | `false` | Enable auto-reload for development |
+## 🛠️ Development
 
-### Agent Catalog Schema
+### Dev Mode (No SPIRE Required)
 
-The `config/agents.json` file must follow this schema:
-
-```json
-{
-  "agents": [
-    {
-      "spiffe_id": "spiffe://trust-domain/path/to/workload",
-      "name": "Human-Readable Name",
-      "scopes": ["resource:action", "another:scope"]
-    }
-  ]
-}
-```
-
-**Scope Format**: `resource:action` (e.g., `database:read`, `api:write`, `users:delete`)
-
-## Project Structure
-
-```
-fun-zone/
-├── spiffe_authz/           # Main package
-│   ├── __init__.py
-│   ├── api.py              # FastAPI REST endpoints
-│   ├── validator.py        # SVID validation (JWT + X.509)
-│   ├── catalog.py          # Agent catalog loader
-│   ├── authz.py            # Authorization decision logic
-│   └── models.py           # Pydantic request/response models
-├── config/
-│   └── agents.json         # Agent registry with scopes
-├── requirements.txt        # Python dependencies
-├── run.py                  # Entry point
-└── README.md              # This file
-```
-
-## Security Considerations
-
-1. **SVID Validation**: All SVIDs are validated against trust bundles from the Workload API
-2. **Expiration Checks**: Both JWT and X.509 SVIDs are checked for expiration
-3. **Signature Verification**: Cryptographic signatures are verified before accepting any SVID
-4. **Fail-Fast**: Service will not start if Workload API is unreachable
-5. **Audit Logging**: All authorization decisions are logged with SPIFFE ID and scope
-
-## Troubleshooting
-
-### "Failed to fetch JWKS bundle" or "Workload API unavailable"
-
-**Problem**: Service cannot connect to SPIRE Workload API
-
-**Solutions**:
-- Verify SPIRE agent is running: `ps aux | grep spire-agent`
-- Check socket path: `ls -l /tmp/spire-agent/public/api.sock`
-- Ensure `SPIFFE_ENDPOINT_SOCKET` environment variable is set correctly
-- Check SPIRE agent logs for errors
-
-### "SPIFFE ID not found in agent catalog"
-
-**Problem**: The SVID's SPIFFE ID isn't registered in `config/agents.json`
-
-**Solutions**:
-- Add the SPIFFE ID to `config/agents.json`
-- Verify the SPIFFE ID matches exactly (case-sensitive)
-- Check SPIRE server entries: `./bin/spire-server entry show`
-
-### "Scope not in allowed scopes"
-
-**Problem**: The agent exists but doesn't have permission for the requested scope
-
-**Solutions**:
-- Add the required scope to the agent's `scopes` array in `config/agents.json`
-- Verify scope format is `resource:action`
-- Restart the service to reload the catalog
-
-## Development
-
-### Run in development mode with auto-reload
+The application includes a dev mode that mocks SVID validation:
 
 ```bash
-export RELOAD=true
-export LOG_LEVEL=debug
-python run.py
+# Backend dev mode
+python3 run_dev.py
+
+# Uses mock validator
+# Just pass SPIFFE ID as the token
+# Perfect for frontend development!
 ```
 
-### Run tests (requires pytest)
+### Production Mode (Requires SPIRE)
 
+For production use with real SPIFFE SVIDs:
+
+1. Install and run SPIRE server and agent
+2. Register workloads with SPIRE
+3. Set `SPIFFE_ENDPOINT_SOCKET` environment variable
+4. Run: `python3 run.py`
+
+See [SPIRE Setup](#spire-setup-optional) below for details.
+
+## 📦 Dependencies
+
+### Backend
+- `fastapi` - Web framework
+- `uvicorn` - ASGI server
+- `pydantic` - Data validation
+- `spiffe` - SPIFFE SVID support (optional for dev mode)
+
+### Frontend
+- `next` - React framework
+- `react` - UI library
+- `tailwindcss` - Styling
+
+## 🎨 UI Features
+
+- **Dark Theme**: Easy on the eyes
+- **Responsive Design**: Works on mobile and desktop
+- **Live Indicators**: Shows service status
+- **Color-Coded Results**: 
+  - 🟢 Green = Authorized
+  - 🔴 Red = Denied
+  - 🔵 Blue = Attenuated
+- **Checkbox Interface**: Easy scope selection
+- **Quick Test Scenarios**: Pre-configured test cases
+
+## 🐛 Troubleshooting
+
+### Frontend shows "Failed to connect"
+
+**Solution:** Make sure backend is running on port 8001:
 ```bash
-pip install pytest pytest-asyncio
-pytest tests/
+python3 run_dev.py
+# Should show: "Starting on 0.0.0.0:8001"
 ```
 
-## Future Enhancements
+### Backend shows AttributeError
 
-- [ ] Wildcard scope matching (`database:*`)
-- [ ] Scope hierarchies (write implies read)
-- [ ] Audit log export (JSON, CSV)
-- [ ] Prometheus metrics endpoint
+**Solution:** Restart backend to pick up latest code changes:
+```bash
+# Ctrl+C to stop, then:
+python3 run_dev.py
+```
+
+### Port already in use
+
+**Solution:** Kill existing process:
+```bash
+lsof -ti :8001 | xargs kill -9  # Backend
+lsof -ti :3000 | xargs kill -9  # Frontend
+```
+
+## 📖 Learn More
+
+### SPIFFE & SPIRE
+- [SPIFFE Specification](https://spiffe.io/docs/latest/spiffe-specs/)
+- [SPIRE Documentation](https://spiffe.io/docs/latest/spire/)
+- [What is SPIFFE?](https://spiffe.io/)
+
+### Token Attenuation
+- [OAuth 2.0 Token Exchange (RFC 8693)](https://datatracker.ietf.org/doc/html/rfc8693) - Token attenuation patterns
+- [Principle of Least Privilege](https://en.wikipedia.org/wiki/Principle_of_least_privilege)
+
+## 🚀 Future Enhancements
+
+- [ ] Wildcard scope matching (`database:*` matches `database:read`, `database:write`)
+- [ ] Scope hierarchies (`write` implies `read`)
+- [ ] Audit logging with export
+- [ ] Prometheus metrics
 - [ ] Database backend for catalog
-- [ ] Admin API for dynamic agent management
-- [ ] mTLS support for the service itself
-- [ ] Rate limiting per SPIFFE ID
+- [ ] Real SPIRE integration demo
+- [ ] mTLS between frontend and backend
 
-## License
+## 📝 License
 
 MIT
 
-## References
+## 🤝 Contributing
 
-- [SPIFFE Specification](https://spiffe.io/docs/latest/spiffe-specs/)
-- [SPIRE Documentation](https://spiffe.io/docs/latest/spire/)
-- [py-spiffe Library](https://github.com/HewlettPackard/py-spiffe)
-- [FastAPI Documentation](https://fastapi.tiangolo.com/)
+This is a demo/learning project. Feel free to fork and experiment!
+
+---
+
+**Built to learn SPIFFE, token attenuation, and secure authorization patterns.**
