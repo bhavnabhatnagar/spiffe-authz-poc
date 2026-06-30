@@ -1,0 +1,49 @@
+
+{
+  "agents": [
+    {
+      "spiffe_id": "spiffe://example.org/workload/frontend",
+      "name": "Frontend Service",
+      "scopes": [
+        "api:read",
+        "users:read",
+        "content:read"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://example.org/workload/backend",
+      "name": "Backend Service",
+      "scopes": [
+        "database:read",
+        "database:write",
+        "cache:read",
+        "cache:write",
+        "api:read",
+        "api:write"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://example.org/workload/analytics",
+      "name": "Analytics Service",
+      "scopes": [
+        "database:read",
+        "metrics:write",
+        "reports:read",
+        "reports:write"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://example.org/workload/admin-cli",
+      "name": "Admin CLI Tool",
+      "scopes": [
+        "database:read",
+        "database:write",
+        "users:read",
+        "users:write",
+        "config:read",
+        "config:write",
+        "audit:read"
+      ]
+    }
+  ]
+}
