@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0c0b0f;
+  --surface: #14131a;
+  --border: #2a2835;
+  --text: #e8e6f0;
+  --text-muted: #9b97ad;
+  --accent: #c9a227;
+  --glow: rgba(201, 162, 39, 0.18);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
